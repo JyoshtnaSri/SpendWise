@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Savings Goals</p>
+    <h1>{{ heading }}</h1>
+    <p class="muted">Every goal keeps its own currency so your targets stay accurate.</p>
+  </div>
+  <a class="text-action" href="{{ url_for('finance.goal_detail', goal_id=goal.id) if goal else url_for('finance.goals') }}">← Back</a>
+</header>
+
+<section class="form-panel narrow-panel">
+  <form method="post" class="form-stack" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">
+      <label for="name">{{ form.name.label.text }}</label>
+      {{ form.name(id="name", autofocus=true, placeholder="e.g. Emergency Fund, New Laptop, Summer Trip") }}
+      {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="currency_code">{{ form.currency_code.label.text }}</label>
+      {% if has_contributions %}
+      <div class="readonly-value">{{ currency.name }} ({{ currency.code }}) {{ currency.symbol }}</div>
+      <input type="hidden" name="currency_code" value="{{ currency.code }}">
+      <span class="field-hint">Currency is locked because contributions already exist for this goal.</span>
+      {% else %}
+      {{ form.currency_code(id="currency_code", data_currency_live="true") }}
+      {% endif %}
+      {% for error in form.currency_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="target_amount">{{ form.target_amount.label.text }} · <span data-currency-code-label>{{ currency.code }}</span></label>
+      <div class="amount-input-wrap">
+        <span data-currency-symbol>{{ currency.symbol }}</span>
+        {{ form.target_amount(id="target_amount", inputmode="decimal", placeholder=("0" if currency.minor_units == 0 else "0." + ("0" * currency.minor_units)), data_currency_amount_input="true") }}
+      </div>
+      <span class="field-hint" data-currency-decimals-hint>Enter an amount using up to {{ currency.minor_units }} decimal place{{ '' if currency.minor_units == 1 else 's' }}.</span>
+      {% for error in form.target_amount.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="start_date">{{ form.start_date.label.text }}</label>
+        {{ form.start_date(id="start_date") }}
+        {% for error in form.start_date.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="target_date">{{ form.target_date.label.text }}</label>
+        {{ form.target_date(id="target_date") }}
+        {% for error in form.target_date.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" href="{{ url_for('finance.goal_detail', goal_id=goal.id) if goal else url_for('finance.goals') }}">Cancel</a>
+      <button class="button button-primary" type="submit">{{ form.submit.label.text }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

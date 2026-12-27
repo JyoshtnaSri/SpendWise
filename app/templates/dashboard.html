@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="dashboard-grid-root">
+  <section class="dashboard-main">
+    <header class="dashboard-heading" data-tour="dashboard">
+      <div>
+        <p class="eyebrow">Personal Finance · {{ currency_code }}</p>
+        <h1>Hi, {{ (current_user.full_name or current_user.username).split()[0] }}</h1>
+        <p class="muted">{{ range_start|localized_date }}{% if range_start != range_end %} – {{ range_end|localized_date }}{% endif %} · {{ timezone_name|replace('_', ' ') }}</p>
+      </div>
+      <div class="dashboard-heading-actions">
+        <form class="currency-switcher" method="get" action="{{ url_for('finance.dashboard') }}">
+          <input type="hidden" name="period" value="{{ period }}">
+          {% if period == 'custom' %}<input type="hidden" name="from" value="{{ range_start.isoformat() }}"><input type="hidden" name="to" value="{{ range_end.isoformat() }}">{% endif %}
+          <label class="visually-hidden" for="dashboard-currency">Dashboard currency</label>
+          <select id="dashboard-currency" name="currency" onchange="this.form.submit()">
+            {% for code, label in currencies %}
+            <option value="{{ code }}" {% if code == currency_code %}selected{% endif %}>{{ code }}{% if code in active_currencies %} ★{% endif %}</option>
+            {% endfor %}
+          </select>
+        </form>
+        <button class="icon-button desktop-theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle color theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        </button>
+        <a class="button button-soft" href="{{ url_for('finance.transaction_new') }}">＋ Add transaction</a>
+        <a class="button button-primary" href="{{ url_for('finance.quick_add_expense') }}" data-tour="quick-add">⚡ Quick expense</a>
+      </div>
+    </header>
+
+    <form class="dashboard-filter" method="get" action="{{ url_for('finance.dashboard') }}" aria-label="Dashboard date range">
+      <input type="hidden" name="currency" value="{{ currency_code }}">
+      <div class="dashboard-range-tabs">
+        {% for key, label in [('today', 'Today'), ('week', 'This week'), ('month', 'This month'), ('last_month', 'Last month')] %}
+        <a class="range-tab {% if period == key %}selected{% endif %}" href="{{ url_for('finance.dashboard', period=key, currency=currency_code) }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+      <div class="dashboard-custom-range">
+        <input type="hidden" name="period" value="custom">
+        <label><span>From</span><input type="date" name="from" value="{{ range_start.isoformat() if period == 'custom' else '' }}" required></label>
+        <span class="range-divider">to</span>
+        <label><span class="visually-hidden">End date</span><input type="date" name="to" value="{{ range_end.isoformat() if period == 'custom' else '' }}" required></label>
+        <button type="submit" class="button button-small button-indigo">Apply</button>
+      </div>
+    </form>
+
+    <section class="summary-grid" data-tour="summary" aria-label="Financial overview">
+      <article class="summary-card summary-income">
+        <div class="summary-label"><span class="summary-icon icon-income">↙</span><span>Income</span></div>
+        <strong>{{ data.income_minor|money(currency_code) }}</strong>
+        <span class="summary-foot">{{ currency_code }} · selected period</span>
+      </article>
+      <article class="summary-card summary-expense">
+        <div class="summary-label"><span class="summary-icon icon-expense">↗</span><span>Expenses</span></div>
+        <strong>{{ data.expense_minor|money(currency_code) }}</strong>
+        <span class="summary-foot">
+          {% if data.trend_percent is not none %}
+          <span class="trend-chip {% if data.trend_percent > 0 %}trend-up{% else %}trend-down{% endif %}">{{ '↑' if data.trend_percent > 0 else '↓' }} {{ data.trend_percent|abs }}%</span>
+          vs prior period
+          {% else %}
+          {{ currency_code }} · selected period
+          {% endif %}
+        </span>
+      </article>
+      <article class="summary-card summary-net">
+        <div class="summary-label"><span class="summary-icon icon-net">◉</span><span>Net cash flow</span></div>
+        <strong class="{% if data.net_minor < 0 %}negative{% else %}positive{% endif %}">{{ data.net_minor|money(currency_code) }}</strong>
+        <span class="summary-foot">Income less expenses · {{ currency_code }}</span>
+      </article>
+      <article class="summary-card summary-top">
+        <div class="summary-label"><span class="summary-icon icon-top">★</span><span>Top category</span></div>
+        <strong class="summary-category">{{ data.highest_category or 'No spending yet' }}</strong>
+        <span class="summary-foot">{% if data.highest_category %}{{ data.highest_category_minor|money(currency_code) }} spent{% else %}Based on saved expenses{% endif %}</span>
+      </article>
+    </section>
+
+    <div class="dashboard-charts">
+      <article class="surface chart-panel">
+        <header class="surface-heading">
+          <div><h2>Where it went</h2><p>Expenses by category · selected period</p></div>
+          <span class="chart-period-mark">{{ currency_code }}</span>
+        </header>
+        <div class="chart-canvas chart-doughnut">
+          <canvas id="category-chart" role="img" aria-label="Expense breakdown by category"></canvas>
+          <div class="chart-empty" data-chart-empty="category">No {{ currency_code }} expense records in this range.</div>
+        </div>
+      </article>
+      <article class="surface chart-panel">
+        <header class="surface-heading">
+          <div><h2>Income &amp; expenses</h2><p>Side-by-side cash flow · selected period</p></div>
+          <span class="chart-period-mark">{{ currency_code }}</span>
+        </header>
+        <div class="chart-canvas">
+          <canvas id="cashflow-chart" role="img" aria-label="Income compared to expenses"></canvas>
+          <div class="chart-empty" data-chart-empty="cashflow">Add {{ currency_code }} transactions to compare cash flow.</div>
+        </div>
+      </article>
+      <article class="surface chart-panel">
+        <header class="surface-heading">
+          <div><h2>Daily spending</h2><p>Actual expense entries · selected range</p></div>
+        </header>
+        <div class="chart-canvas">
+          <canvas id="daily-chart" role="img" aria-label="Daily expense trend"></canvas>
+          <div class="chart-empty" data-chart-empty="daily">No daily spending to chart yet.</div>
+        </div>
+      </article>
+      <article class="surface chart-panel">
+        <header class="surface-heading">
+          <div><h2>Spending by month</h2><p>Six calendar months through the selected end date</p></div>
+        </header>
+        <div class="chart-canvas">
+          <canvas id="monthly-chart" role="img" aria-label="Six-month expense trend through the selected end date"></canvas>
+          <div class="chart-empty" data-chart-empty="monthly">No monthly spending in these months.</div>
+        </div>
+      </article>
+      <article class="surface chart-panel chart-span-2">
+        <header class="surface-heading">
+          <div><h2>Category comparison</h2><p>Top actual expense categories in {{ currency_code }}</p></div>
+          <a class="text-action" href="{{ url_for('finance.reports', currency=currency_code) }}">Full reports →</a>
+        </header>
+        <div class="chart-canvas">
+          <canvas id="comparison-chart" role="img" aria-label="Expense comparison by category"></canvas>
+          <div class="chart-empty" data-chart-empty="comparison">Category comparison will appear after expenses are recorded.</div>
+        </div>
+      </article>
+    </div>
+
+    <div class="dashboard-lower-grid">
+      <section class="surface budget-surface" data-tour="budgets">
+        <header class="surface-heading">
+          <div><h2>Budget pulse</h2><p>{{ data.budget_month.strftime('%B %Y') }} · {{ currency_code }} limits</p></div>
+          <a class="text-action" href="{{ url_for('finance.budgets', month=data.budget_month.strftime('%Y-%m'), currency=currency_code) }}">Manage →</a>
+        </header>
+        <div class="budget-progress-list">
+          {% if data.overall_budget.amount_minor %}
+          <div class="budget-progress-row">
+            <div class="budget-progress-info">
+              <strong>Overall monthly budget · {{ currency_code }}</strong>
+              <span>{{ data.overall_budget.spent_minor|money(currency_code) }} / {{ data.overall_budget.amount_minor|money(currency_code) }}</span>
+            </div>
+            <div class="progress-track"><span class="{% if data.overall_budget.warning %}progress-warning{% endif %}" style="width: {{ data.overall_budget.percent }}%"></span></div>
+            <small class="{% if data.overall_budget.warning %}budget-warning-label{% endif %}">{% if data.overall_budget.warning %}{{ data.overall_budget.warning }} · {% endif %}{% if data.overall_budget.remaining_minor >= 0 %}{{ data.overall_budget.remaining_minor|money(currency_code) }} remaining{% else %}{{ (0 - data.overall_budget.remaining_minor)|money(currency_code) }} over budget{% endif %}</small>
+          </div>
+          {% endif %}
+          {% for budget in data.category_budgets %}
+          <div class="budget-progress-row">
+            <div class="budget-progress-info">
+              <strong><span class="category-icon-tiny" style="--category-color: {{ budget.color }}">{{ budget.icon }}</span>{{ budget.category }}</strong>
+              <span>{{ budget.spent_minor|money(currency_code) }} / {{ budget.amount_minor|money(currency_code) }}</span>
+            </div>
+            <div class="progress-track"><span class="{% if budget.warning %}progress-warning{% endif %}" style="width: {{ budget.percent }}%; --category-color: {{ budget.color }}"></span></div>
+            <small class="{% if budget.warning %}budget-warning-label{% endif %}">{% if budget.warning %}{{ budget.warning }} · {% endif %}{% if budget.remaining_minor >= 0 %}{{ budget.remaining_minor|money(currency_code) }} remaining{% else %}{{ (0 - budget.remaining_minor)|money(currency_code) }} over budget{% endif %}</small>
+          </div>
+          {% endfor %}
+          {% if not data.overall_budget.amount_minor and not data.category_budgets %}
+          <div class="budget-empty">
+            <span class="budget-empty-mark">◎</span>
+            <div><strong>No {{ currency_code }} budgets yet</strong><p>Set a monthly or category limit to track progress.</p></div>
+            <a class="button button-soft button-small" href="{{ url_for('finance.budgets', month=data.budget_month.strftime('%Y-%m'), currency=currency_code) }}">Set a budget</a>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="surface goals-dashboard-surface">
+        <header class="surface-heading">
+          <div><h2>Savings goals</h2><p>Your {{ currency_code }} targets and progress</p></div>
+          <a class="text-action" href="{{ url_for('finance.goals', currency=currency_code) }}">View all →</a>
+        </header>
+        {% if savings_goals %}
+        <div class="budget-progress-list">
+          {% for item in savings_goals %}
+          <a class="budget-progress-row" href="{{ url_for('finance.goal_detail', goal_id=item.goal.id) }}">
+            <div class="budget-progress-info">
+              <strong>{{ item.goal.name }} {% if item.goal.status == 'completed' %}<span class="pill pill-emerald">Done</span>{% endif %}</strong>
+              <span>{{ item.saved_minor|money(item.goal.currency_code) }} / {{ item.goal.target_minor|money(item.goal.currency_code) }}</span>
+            </div>
+            <div class="progress-track"><span class="{% if item.is_reached %}progress-complete{% else %}progress-indigo{% endif %}" style="width: {{ item.percent }}%"></span></div>
+            <small>{{ item.percent }}% saved{% if item.remaining_minor > 0 %} · {{ item.remaining_minor|money(item.goal.currency_code) }} left{% endif %}</small>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="budget-empty">
+          <span class="budget-empty-mark">🎯</span>
+          <div><strong>No {{ currency_code }} savings goals yet</strong><p>Save toward a laptop, trip, or emergency buffer.</p></div>
+          <a class="button button-soft button-small" href="{{ url_for('finance.goal_new') }}">New goal</a>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <section class="surface recent-surface" data-tour="history">
+      <header class="surface-heading">
+        <div><h2>Recent activity</h2><p>Latest saved {{ currency_code }} transactions</p></div>
+        <a class="text-action" href="{{ url_for('finance.transactions', period='all', currency=currency_code) }}">Full history →</a>
+      </header>
+      {% if recent_transactions %}
+      <div class="recent-list">
+        {% for item in recent_transactions %}
+        <a class="recent-row" href="{{ url_for('finance.transaction_edit', transaction_id=item.id) }}">
+          <span class="recent-type" style="color:{{ item.category.color }};background:{{ item.category.color }}22">{{ item.category.icon }}</span>
+          <span class="recent-description">
+            <strong>{{ item.category.name }}</strong>
+            <small>{{ item.notes or item.payment_method|replace('_', ' ')|title }} · {{ item.transaction_date|localized_date }}</small>
+          </span>
+          <strong class="recent-amount recent-amount-{{ item.type }}">{{ '+' if item.type == 'income' else '−' }}{{ item.amount_minor|money(item.currency_code) }}</strong>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="recent-empty">
+        <p>Your saved {{ currency_code }} transactions will appear here.</p>
+        <a href="{{ url_for('finance.transaction_new') }}">Add an income or expense →</a>
+      </div>
+      {% endif %}
+    </section>
+  </section>
+
+  <aside class="companion-column" data-tour="companion">
+    <section class="companion-card surface" aria-labelledby="companion-title">
+      <header class="companion-heading">
+        <span class="companion-avatar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v5a2 2 0 0 0 2 2h2v-6H5m14 0h-3v6h2a2 2 0 0 0 2-2v-5a8 8 0 0 0-8-8Zm-3 15h3"/></svg>
+        </span>
+        <div>
+          <h2 id="companion-title">SpendWise Companion</h2>
+          <p>Private, rule-based guidance</p>
+        </div>
+        <button class="icon-button companion-expand" type="button" data-companion-expand aria-label="Expand Companion panel" title="Expand Companion panel" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+        </button>
+      </header>
+      <div class="companion-meta-bar">
+        <div class="companion-offline"><span></span> On-device · offline rules</div>
+        <span class="pill pill-indigo">{{ currency_code }}</span>
+      </div>
+      <div class="companion-conversation" data-companion-output aria-live="polite">
+        <p class="companion-intro">Ask about your {{ currency_code }} spending. I’ll show the exact data and deterministic rule behind each answer.</p>
+      </div>
+      <div class="companion-suggestions" aria-label="Suggested questions">
+        <button type="button" data-companion-question="Where is my money going?">Where is my money going?</button>
+        <button type="button" data-companion-question="Am I overspending?">Am I overspending?</button>
+        <button type="button" data-companion-question="How much can I save this month?">How much can I save?</button>
+        <button type="button" data-companion-question="Compare this month with last month.">Compare months</button>
+        <button type="button" data-companion-question="I am craving KFC. What should I order?">Food spending guide</button>
+      </div>
+      <form class="companion-form" data-companion-form data-default-currency="{{ currency_code }}">
+        <label class="visually-hidden" for="companion-question">Ask SpendWise Companion</label>
+        <textarea id="companion-question" name="question" rows="2" maxlength="500" placeholder="Ask about your {{ currency_code }} finances…" required></textarea>
+        <button type="submit" class="companion-send" aria-label="Send question" title="Send question">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg>
+        </button>
+      </form>
+      <p class="companion-disclaimer">Deterministic rules only — no AI or external APIs. <a href="{{ url_for('finance.companion', currency=currency_code) }}" style="color:var(--sw-indigo);font-weight:700;">Open full view →</a></p>
+    </section>
+  </aside>
+</div>
+
+<script id="dashboard-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+<form id="tour-csrf-form" class="visually-hidden"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+{% if tour_pending %}
+<div class="sw-tour-root" data-tour-layer hidden>
+  <svg class="sw-tour-scrim" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <mask id="sw-tour-mask">
+        <rect width="100%" height="100%" fill="white"/>
+        <rect data-tour-hole x="0" y="0" width="0" height="0" rx="12" fill="black"/>
+      </mask>
+    </defs>
+    <rect width="100%" height="100%" fill="rgba(3, 7, 18, 0.82)" mask="url(#sw-tour-mask)"/>
+  </svg>
+
+  <div class="sw-tour-ring" data-tour-ring aria-hidden="true"></div>
+
+  <section class="sw-tour-stage" data-tour-welcome role="dialog"
+           aria-modal="true" aria-labelledby="tour-welcome-title">
+    <div class="sw-tour-hero-card">
+      <div class="sw-tour-hero-brand">
+        <img src="/static/img/favicon.svg" alt="">
+        <strong>SpendWise</strong>
+      </div>
+      <p class="sw-tour-kicker">YOUR MONEY. YOUR CLARITY.</p>
+      <h2 id="tour-welcome-title">Welcome to SpendWise</h2>
+      <p>Take a guided look around your financial dashboard. Discover how SpendWise helps you track spending, understand your money and stay in control.</p>
+      <div class="sw-tour-feature-pills">
+        <span>Overview</span>
+        <span>Transactions</span>
+        <span>Budgets</span>
+        <span>Insights</span>
+      </div>
+      <div class="sw-tour-hero-actions">
+        <button class="sw-tour-btn sw-tour-btn-link" type="button" data-tour-skip>Skip tour</button>
+        <button class="sw-tour-btn sw-tour-btn-primary" type="button" data-tour-start>Explore SpendWise →</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sw-tour-card" data-tour-tooltip hidden role="dialog"
+           aria-modal="true" aria-labelledby="tour-title">
+    <div class="sw-tour-progress-track">
+      <div class="sw-tour-progress-fill" data-tour-progress-fill></div>
+    </div>
+    <div class="sw-tour-card-top">
+      <span class="sw-tour-count" data-tour-count></span>
+      <button class="sw-tour-close" type="button" data-tour-skip aria-label="Skip tour">×</button>
+    </div>
+    <h2 id="tour-title" data-tour-title></h2>
+    <p data-tour-copy></p>
+    <div class="sw-tour-dots" data-tour-dots aria-hidden="true"></div>
+    <div class="sw-tour-actions">
+      <button class="sw-tour-btn sw-tour-btn-ghost" type="button" data-tour-back>Back</button>
+      <div class="sw-tour-actions-right">
+        <button class="sw-tour-btn sw-tour-btn-link" type="button" data-tour-skip>Skip</button>
+        <button class="sw-tour-btn sw-tour-btn-primary" type="button" data-tour-next>Next →</button>
+        <button class="sw-tour-btn sw-tour-btn-primary" type="button" data-tour-done hidden>Finish</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sw-tour-stage" data-tour-finish hidden role="dialog"
+           aria-modal="true" aria-labelledby="tour-finish-title">
+    <div class="sw-tour-hero-card">
+      <p class="sw-tour-kicker">YOU'RE ALL SET</p>
+      <h2 id="tour-finish-title">Your financial journey starts here.</h2>
+      <p>You're ready to explore SpendWise. Your dashboard is waiting.</p>
+      <div class="sw-tour-hero-actions">
+        <button class="sw-tour-btn sw-tour-btn-primary" type="button" data-tour-finish-btn>Let's go →</button>
+      </div>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

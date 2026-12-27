@@ -1,0 +1,47 @@
+﻿# Render Blueprint for SpendWise:
+# 1) Flask Web Service connected to your persistent Neon PostgreSQL database (DATABASE_URL set manually in Render).
+# 2) Independent Static Site wake-up gateway served from `gateway/`.
+# Review all settings before deploying. Zero secrets are stored in this file.
+services:
+  - type: web
+    name: spendwise-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-prod.txt
+    startCommand: flask --app run.py db upgrade && gunicorn "run:app" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: SPENDWISE_ENV
+        value: production
+      - key: SPENDWISE_TRUST_PROXY
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      # Paste your Neon PostgreSQL connection string (postgresql://...?sslmode=require)
+      # in the Render dashboard â€” never commit credentials here.
+      - key: DATABASE_URL
+        sync: false
+      # Set to your Render Static Site gateway URL (e.g. https://spendwise-gateway.onrender.com)
+      - key: SPENDWISE_GATEWAY_ORIGIN
+        sync: false
+
+  - type: static
+    name: spendwise-gateway
+    rootDir: gateway
+    buildCommand: ""
+    staticPublishPath: .
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /config.js
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Organize Your Spending</p>
+    <h1>Categories</h1>
+    <p class="muted">Customize icons and colours. Archiving preserves all linked history and budgets.</p>
+  </div>
+  <a class="button button-primary" href="{{ url_for('finance.category_new') }}">＋ New category</a>
+</header>
+
+<div class="category-toolbar">
+  <form method="get" action="{{ url_for('finance.categories') }}" class="category-search">
+    {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    {% if category_type %}<input type="hidden" name="type" value="{{ category_type }}">{% endif %}
+    <label class="visually-hidden" for="category-search">Search categories</label>
+    <input id="category-search" type="search" name="q" value="{{ search }}" placeholder="Search categories…">
+    <button class="button button-small button-indigo" type="submit">Search</button>
+  </form>
+  <div class="category-toolbar-right">
+    <div class="category-view-tabs" aria-label="Category type">
+      <a class="range-tab {% if not category_type %}selected{% endif %}" href="{{ url_for('finance.categories', archived=1 if archived else None, q=search or None) }}">All</a>
+      <a class="range-tab {% if category_type == 'expense' %}selected{% endif %}" href="{{ url_for('finance.categories', type='expense', archived=1 if archived else None, q=search or None) }}">Expense</a>
+      <a class="range-tab {% if category_type == 'income' %}selected{% endif %}" href="{{ url_for('finance.categories', type='income', archived=1 if archived else None, q=search or None) }}">Income</a>
+    </div>
+    <div class="category-view-tabs" aria-label="Category status">
+      <a class="range-tab {% if not archived %}selected{% endif %}" href="{{ url_for('finance.categories', q=search or None, type=category_type or None) }}">Active</a>
+      <a class="range-tab {% if archived %}selected{% endif %}" href="{{ url_for('finance.categories', archived=1, q=search or None, type=category_type or None) }}">Archived</a>
+    </div>
+  </div>
+</div>
+
+{% for group_type, label in [('expense', 'Expenses'), ('income', 'Income')] %}
+  {% if not category_type or category_type == group_type %}
+  {% set group = categories|selectattr('type', 'equalto', group_type)|list %}
+  <section class="category-section">
+    <div class="section-title">
+      <h2>{{ label }}</h2>
+      <span class="count-pill">{{ group|length }}</span>
+    </div>
+    {% if group %}
+    <div class="category-card-grid">
+      {% for category in group %}
+      {% set tx_count = transaction_counts.get(category.id, 0) %}
+      <article class="category-tile" style="--category-color: {{ category.color }}">
+        <div class="category-tile-top">
+          <span class="category-icon" style="--category-color: {{ category.color }}">{{ category.icon }}</span>
+          <div class="category-tile-meta">
+            <div class="category-tile-name">{{ category.name }}</div>
+            <div class="category-tile-badges">
+              <span class="pill {% if category.type == 'income' %}pill-emerald{% else %}pill-rose{% endif %}">{{ category.type|title }}</span>
+              {% if category.is_default %}<span class="pill pill-slate">Default</span>{% endif %}
+              {% if archived %}<span class="pill pill-amber">Archived</span>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="category-tile-stats">
+          <span><strong>{{ tx_count }}</strong> transaction{{ '' if tx_count == 1 else 's' }}</span>
+          <div class="category-totals">
+            {% for c_code, total in category_stats.get(category.id, {}).get('totals', []) %}
+            <span class="category-total-chip">{{ total|money(c_code) }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="category-tile-actions">
+          <a class="button button-quiet button-small" href="{{ url_for('finance.category_edit', category_id=category.id) }}">Edit</a>
+          {% if archived %}
+          <form method="post" action="{{ url_for('finance.category_restore', category_id=category.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-soft button-small" type="submit">Restore</button>
+          </form>
+          {% if not category.is_default %}
+          <form method="post" action="{{ url_for('finance.category_delete', category_id=category.id) }}" data-confirm="Permanently delete this category if it has no linked history?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-danger button-small" type="submit">Delete</button>
+          </form>
+          {% endif %}
+          {% else %}
+          <form method="post" action="{{ url_for('finance.category_archive', category_id=category.id) }}" data-confirm="Archive this category? Historical transactions and budgets will be preserved.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="text-action" type="submit">Archive</button>
+          </form>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">
+      {% if archived %}No archived {{ label|lower }} categories.{% elif search %}No {{ label|lower }} categories match “{{ search }}”.{% else %}No {{ label|lower }} categories yet. <a href="{{ url_for('finance.category_new') }}" style="color:var(--sw-emerald);font-weight:700;">Create one →</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endfor %}
+{% endblock %}

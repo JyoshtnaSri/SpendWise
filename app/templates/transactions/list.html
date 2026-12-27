@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Your Activity</p>
+    <h1>Transactions</h1>
+    <p class="muted">Search, filter, and export every recorded income and expense.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-outline" href="{{ export_url }}">↓ Export CSV</a>
+    <a class="button button-soft" href="{{ url_for('finance.quick_add_expense') }}">⚡ Quick expense</a>
+    <a class="button button-primary" href="{{ url_for('finance.transaction_new') }}">＋ Add transaction</a>
+  </div>
+</header>
+
+<section class="range-toolbar" aria-label="Transaction date shortcuts">
+  <div class="range-tabs">
+    {% for key, label in [('today', 'Today'), ('week', 'This week'), ('month', 'This month'), ('all', 'All time')] %}
+    <a class="range-tab {% if period == key %}selected{% endif %}" href="{{ url_for('finance.transactions', period=key, currency=selected_currency) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <form class="custom-range" method="get" action="{{ url_for('finance.transactions') }}">
+    <input type="hidden" name="period" value="custom">
+    <input type="hidden" name="currency" value="{{ selected_currency }}">
+    <label><span>From</span><input type="date" name="from" value="{{ range_start.isoformat() if period == 'custom' and range_start else '' }}" required></label>
+    <label><span>To</span><input type="date" name="to" value="{{ range_end.isoformat() if period == 'custom' and range_end else '' }}" required></label>
+    <button class="button button-small button-indigo" type="submit">Apply</button>
+  </form>
+</section>
+
+<form class="filter-panel" method="get" action="{{ url_for('finance.transactions') }}">
+  <input type="hidden" name="period" value="{{ period }}">
+  {% if period == 'custom' and range_start and range_end %}
+  <input type="hidden" name="from" value="{{ range_start.isoformat() }}">
+  <input type="hidden" name="to" value="{{ range_end.isoformat() }}">
+  {% endif %}
+  <label class="search-field">
+    <span class="visually-hidden">Search transactions</span>
+    <span aria-hidden="true">⌕</span>
+    <input name="q" value="{{ search }}" placeholder="Search notes or categories…">
+  </label>
+  <label class="filter-select">
+    <span class="visually-hidden">Type</span>
+    <select name="type">
+      <option value="">All types</option>
+      <option value="expense" {% if selected_type == 'expense' %}selected{% endif %}>Expenses</option>
+      <option value="income" {% if selected_type == 'income' %}selected{% endif %}>Income</option>
+    </select>
+  </label>
+  <label class="filter-select">
+    <span class="visually-hidden">Category</span>
+    <select name="category">
+      <option value="">All categories</option>
+      {% for category in categories %}
+      <option value="{{ category.id }}" {% if selected_category == category.id %}selected{% endif %}>{{ category.icon }} {{ category.name }} · {{ category.type }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="filter-select">
+    <span class="visually-hidden">Payment method</span>
+    <select name="payment_method">
+      <option value="">All methods</option>
+      {% for value, label in payment_labels.items() %}
+      <option value="{{ value }}" {% if selected_payment_method == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="filter-select">
+    <span class="visually-hidden">Currency</span>
+    <select name="currency">
+      <option value="ALL" {% if selected_currency == 'ALL' %}selected{% endif %}>All currencies</option>
+      {% for value, label in currencies %}
+      <option value="{{ value }}" {% if selected_currency == value %}selected{% endif %}>{{ value }}{% if value in active_currencies %} ★{% endif %}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="button button-small button-primary" type="submit">Filter</button>
+  {% if period == 'custom' and range_start and range_end %}
+  <a class="clear-filters" href="{{ url_for('finance.transactions', period='custom', currency=selected_currency, **{'from': range_start.isoformat(), 'to': range_end.isoformat()}) }}">Clear</a>
+  {% else %}
+  <a class="clear-filters" href="{{ url_for('finance.transactions', period=period, currency=selected_currency) }}">Clear</a>
+  {% endif %}
+</form>
+
+<section class="transaction-table-wrap" aria-label="Transaction history">
+  {% if pagination.items %}
+  <div class="table-meta">
+    <span>{{ pagination.total }} transaction{{ '' if pagination.total == 1 else 's' }}</span>
+    <span>{% if selected_currency == 'ALL' %}Each amount shows its original saved currency{% else %}Showing {{ selected_currency }} records{% endif %}</span>
+  </div>
+  <div class="table-scroll">
+    <table class="transaction-table">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Details</th>
+          <th scope="col">Category</th>
+          <th scope="col">Payment</th>
+          <th scope="col" class="amount-column">Amount</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for transaction in pagination.items %}
+        <tr>
+          <td class="date-cell">{{ transaction.transaction_date|localized_date }}</td>
+          <td>
+            <span class="transaction-kind kind-{{ transaction.type }}">{{ transaction.type|title }}</span>
+            {% if transaction.notes %}<span class="transaction-note">{{ transaction.notes }}</span>{% endif %}
+          </td>
+          <td>
+            <span class="transaction-category">
+              <span class="category-icon-small" style="--category-color: {{ transaction.category.color }}">{{ transaction.category.icon }}</span>
+              <span>{{ transaction.category.name }}{% if transaction.category.is_archived %} <small>Archived</small>{% endif %}</span>
+            </span>
+          </td>
+          <td><span class="pill pill-slate">{{ payment_labels[transaction.payment_method] }}</span></td>
+          <td class="amount-column amount-{{ transaction.type }}">{{ '+' if transaction.type == 'income' else '−' }}{{ transaction.amount_minor|money(transaction.currency_code) }} <small>{{ transaction.currency_code }}</small></td>
+          <td class="row-actions">
+            <a class="text-action" href="{{ url_for('finance.transaction_edit', transaction_id=transaction.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('finance.transaction_delete', transaction_id=transaction.id) }}" data-confirm="Delete this transaction permanently?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="text-action danger-action" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-mark">💸</span>
+    <h2>No transactions found</h2>
+    <p>{% if search or selected_type or selected_category or selected_payment_method or selected_currency != 'ALL' %}Try adjusting your search, date range, or currency filter.{% else %}Your transaction history will appear here once you add an income or expense.{% endif %}</p>
+    <a class="button button-primary" href="{{ url_for('finance.transaction_new') }}">Add your first transaction</a>
+  </div>
+  {% endif %}
+  {% if pagination.pages > 1 %}
+  <nav class="pagination" aria-label="Transaction pages">
+    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    <div>
+      {% if pagination.has_prev %}<a class="button button-small button-outline" href="{{ page_url(pagination.prev_num) }}">← Previous</a>{% endif %}
+      {% if pagination.has_next %}<a class="button button-small button-outline" href="{{ page_url(pagination.next_num) }}">Next →</a>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

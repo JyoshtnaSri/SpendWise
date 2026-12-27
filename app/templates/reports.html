@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Financial Analytics · {{ currency_code }}</p>
+    <h1>Reports</h1>
+    <p class="muted">{{ range_start|localized_date }} – {{ range_end|localized_date }} · strict single-currency reporting</p>
+  </div>
+  <div class="heading-actions">
+    <form class="currency-switcher" method="get" action="{{ url_for('finance.reports') }}">
+      <input type="hidden" name="period" value="{{ period }}">
+      <input type="hidden" name="months" value="{{ months_count }}">
+      {% if period == 'custom' %}<input type="hidden" name="from" value="{{ range_start.isoformat() }}"><input type="hidden" name="to" value="{{ range_end.isoformat() }}">{% endif %}
+      <label class="visually-hidden" for="reports-currency">Report currency</label>
+      <select id="reports-currency" name="currency" onchange="this.form.submit()">
+        {% for code, label in currencies %}
+        <option value="{{ code }}" {% if code == currency_code %}selected{% endif %}>{{ code }}{% if code in active_currencies %} ★{% endif %}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a class="button button-outline" href="{{ url_for('finance.transactions_export', period='custom', currency=currency_code, **{'from': range_start.isoformat(), 'to': range_end.isoformat()}) }}">↓ Export CSV</a>
+    <button class="button button-quiet" type="button" onclick="window.print()">Print report</button>
+  </div>
+</header>
+
+<form class="dashboard-filter" method="get" action="{{ url_for('finance.reports') }}">
+  <input type="hidden" name="currency" value="{{ currency_code }}">
+  <input type="hidden" name="months" value="{{ months_count }}">
+  <div class="dashboard-range-tabs">
+    {% for key, label in [('month', 'This month'), ('last_month', 'Last month'), ('quarter', 'Last 90 days'), ('year', 'Year to date')] %}
+    <a class="range-tab {% if period == key %}selected{% endif %}" href="{{ url_for('finance.reports', period=key, currency=currency_code, months=months_count) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <div class="dashboard-custom-range">
+    <input type="hidden" name="period" value="custom">
+    <label><span>From</span><input type="date" name="from" value="{{ range_start.isoformat() if period == 'custom' else '' }}" required></label>
+    <span class="range-divider">to</span>
+    <label><span class="visually-hidden">To</span><input type="date" name="to" value="{{ range_end.isoformat() if period == 'custom' else '' }}" required></label>
+    <button class="button button-small button-indigo" type="submit">Apply</button>
+  </div>
+</form>
+
+<section class="summary-grid" aria-label="Report summary metrics">
+  <article class="summary-card summary-income">
+    <div class="summary-label"><span class="summary-icon icon-income">↙</span><span>Total income</span></div>
+    <strong>{{ report.income_minor|money(currency_code) }}</strong>
+    <span class="summary-foot">{{ report.days_in_range }} days selected</span>
+  </article>
+  <article class="summary-card summary-expense">
+    <div class="summary-label"><span class="summary-icon icon-expense">↗</span><span>Total expenses</span></div>
+    <strong>{{ report.expense_minor|money(currency_code) }}</strong>
+    <span class="summary-foot">Avg {{ report.avg_daily_expense_minor|money(currency_code) }}/day</span>
+  </article>
+  <article class="summary-card summary-net">
+    <div class="summary-label"><span class="summary-icon icon-net">◉</span><span>Net cash flow</span></div>
+    <strong class="{% if report.net_minor < 0 %}negative{% else %}positive{% endif %}">{{ report.net_minor|money(currency_code) }}</strong>
+    <span class="summary-foot">{% if report.savings_rate is not none %}Savings rate: {{ report.savings_rate }}%{% else %}Record income for rate{% endif %}</span>
+  </article>
+  <article class="summary-card summary-top">
+    <div class="summary-label"><span class="summary-icon icon-top">🎯</span><span>Goals saved</span></div>
+    <strong>{{ report.total_saved_minor|money(currency_code) }}</strong>
+    <span class="summary-foot">{% if report.total_target_minor %}of {{ report.total_target_minor|money(currency_code) }} target{% else %}No {{ currency_code }} goals yet{% endif %}</span>
+  </article>
+</section>
+
+{% set cmp = report.comparison %}
+<section class="reports-comparison-grid" aria-label="Month-to-month comparison">
+  <article class="surface comparison-card">
+    <span>Income · {{ cmp.current_month_label }} vs {{ cmp.previous_month_label }}</span>
+    <strong style="color:var(--sw-emerald);">{{ cmp.current_income_minor|money(currency_code) }}</strong>
+    <small>Prev: {{ cmp.previous_income_minor|money(currency_code) }}{% if cmp.income_change_pct is not none %} ({{ '+' if cmp.income_change_pct > 0 else '' }}{{ cmp.income_change_pct }}%){% endif %}</small>
+  </article>
+  <article class="surface comparison-card">
+    <span>Expenses · {{ cmp.current_month_label }} vs {{ cmp.previous_month_label }}</span>
+    <strong style="color:var(--sw-rose);">{{ cmp.current_expense_minor|money(currency_code) }}</strong>
+    <small>Prev: {{ cmp.previous_expense_minor|money(currency_code) }}{% if cmp.expense_change_pct is not none %} ({{ '+' if cmp.expense_change_pct > 0 else '' }}{{ cmp.expense_change_pct }}%){% endif %}</small>
+  </article>
+  <article class="surface comparison-card">
+    <span>Net · {{ cmp.current_month_label }} vs {{ cmp.previous_month_label }}</span>
+    <strong>{{ cmp.current_net_minor|money(currency_code) }}</strong>
+    <small>Prev: {{ cmp.previous_net_minor|money(currency_code) }}</small>
+  </article>
+</section>
+
+<div class="reports-charts">
+  <article class="surface chart-panel chart-span-2">
+    <header class="surface-heading">
+      <div><h2>Monthly income vs expenses</h2><p>Last {{ months_count }} calendar months in {{ currency_code }}</p></div>
+      <div class="category-view-tabs">
+        <a class="range-tab {% if months_count == 6 %}selected{% endif %}" href="{{ url_for('finance.reports', period=period, currency=currency_code, months=6, **({'from': range_start.isoformat(), 'to': range_end.isoformat()} if period == 'custom' else {})) }}">6 mo</a>
+        <a class="range-tab {% if months_count == 12 %}selected{% endif %}" href="{{ url_for('finance.reports', period=period, currency=currency_code, months=12, **({'from': range_start.isoformat(), 'to': range_end.isoformat()} if period == 'custom' else {})) }}">12 mo</a>
+      </div>
+    </header>
+    <div class="chart-canvas" style="height:270px;">
+      <canvas id="report-monthly-chart" role="img" aria-label="Monthly income versus expenses"></canvas>
+      <div class="chart-empty" data-chart-empty="report-monthly">Add {{ currency_code }} transactions to view monthly comparisons.</div>
+    </div>
+  </article>
+
+  <article class="surface chart-panel">
+    <header class="surface-heading">
+      <div><h2>Category spending share</h2><p>Expense mix for the selected range</p></div>
+    </header>
+    <div class="chart-canvas chart-doughnut">
+      <canvas id="report-category-chart" role="img" aria-label="Category spending distribution"></canvas>
+      <div class="chart-empty" data-chart-empty="report-category">No {{ currency_code }} expenses recorded in this range.</div>
+    </div>
+  </article>
+
+  <article class="surface chart-panel">
+    <header class="surface-heading">
+      <div><h2>Daily spending trend</h2><p>Expense velocity across selected dates</p></div>
+    </header>
+    <div class="chart-canvas">
+      <canvas id="report-daily-chart" role="img" aria-label="Daily spending trend"></canvas>
+      <div class="chart-empty" data-chart-empty="report-daily">No daily {{ currency_code }} spending to display.</div>
+    </div>
+  </article>
+</div>
+
+<section class="surface report-section">
+  <header class="surface-heading">
+    <div><h2>Category breakdown</h2><p>Detailed spending totals, share, count, and averages in {{ currency_code }}</p></div>
+  </header>
+  {% if report.category_breakdown %}
+  <div class="table-scroll">
+    <table class="transaction-table">
+      <thead>
+        <tr>
+          <th scope="col">Category</th>
+          <th scope="col">Share</th>
+          <th scope="col" class="amount-column">Transactions</th>
+          <th scope="col" class="amount-column">Average</th>
+          <th scope="col" class="amount-column">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in report.category_breakdown %}
+        <tr>
+          <td>
+            <span class="transaction-category">
+              <span class="category-icon-small" style="--category-color: {{ row.color }}">{{ row.icon }}</span>
+              <strong>{{ row.name }}</strong>
+            </span>
+          </td>
+          <td>
+            <span class="report-table-bar"><span style="width:{{ row.share_percent }}%;background:{{ row.color }}"></span></span>
+            <strong>{{ row.share_percent }}%</strong>
+          </td>
+          <td class="amount-column">{{ row.count }}</td>
+          <td class="amount-column">{{ row.avg_minor|money(currency_code) }}</td>
+          <td class="amount-column amount-expense">{{ row.amount_minor|money(currency_code) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-inline">No {{ currency_code }} expense transactions found for this date range.</div>
+  {% endif %}
+</section>
+
+<div class="dashboard-lower-grid">
+  <section class="surface report-section" style="margin-bottom:0;">
+    <header class="surface-heading">
+      <div><h2>Budget performance</h2><p>{{ report.budget_month.strftime('%B %Y') }} · {{ currency_code }}</p></div>
+      <a class="text-action" href="{{ url_for('finance.budgets', month=report.budget_month.strftime('%Y-%m'), currency=currency_code) }}">Budgets →</a>
+    </header>
+    {% if report.overall_budget.amount_minor or report.budget_performance %}
+    <div class="budget-progress-list">
+      {% if report.overall_budget.amount_minor %}
+      <div class="budget-progress-row">
+        <div class="budget-progress-info">
+          <strong>Overall budget</strong>
+          <span>{{ report.overall_budget.spent_minor|money(currency_code) }} / {{ report.overall_budget.amount_minor|money(currency_code) }}</span>
+        </div>
+        <div class="progress-track"><span class="{% if report.overall_budget.warning %}progress-warning{% endif %}" style="width:{{ report.overall_budget.percent }}%"></span></div>
+      </div>
+      {% endif %}
+      {% for b in report.budget_performance %}
+      <div class="budget-progress-row">
+        <div class="budget-progress-info">
+          <strong><span class="category-icon-tiny" style="--category-color: {{ b.color }}">{{ b.icon }}</span>{{ b.category }}</strong>
+          <span>{{ b.spent_minor|money(currency_code) }} / {{ b.amount_minor|money(currency_code) }}</span>
+        </div>
+        <div class="progress-track"><span class="{% if b.warning %}progress-warning{% endif %}" style="width:{{ b.percent }}%;--category-color:{{ b.color }}"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">No {{ currency_code }} budgets set for {{ report.budget_month.strftime('%B %Y') }}.</div>
+    {% endif %}
+  </section>
+
+  <section class="surface report-section" style="margin-bottom:0;">
+    <header class="surface-heading">
+      <div><h2>Savings goals progress</h2><p>{{ currency_code }} targets</p></div>
+      <a class="text-action" href="{{ url_for('finance.goals', currency=currency_code) }}">Goals →</a>
+    </header>
+    {% if report.goals_summary %}
+    <div class="budget-progress-list">
+      {% for item in report.goals_summary %}
+      <div class="budget-progress-row">
+        <div class="budget-progress-info">
+          <strong>{{ item.goal.name }}</strong>
+          <span>{{ item.saved_minor|money(currency_code) }} / {{ item.goal.target_minor|money(currency_code) }}</span>
+        </div>
+        <div class="progress-track"><span class="{% if item.is_reached %}progress-complete{% else %}progress-indigo{% endif %}" style="width:{{ item.percent }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-inline">No {{ currency_code }} savings goals created yet.</div>
+    {% endif %}
+  </section>
+</div>
+
+<script id="reports-chart-data" type="application/json">{{ report_chart_data|tojson }}</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth_content %}
+<section class="auth-panel">
+  <p class="eyebrow">Welcome Back</p>
+  <h1>Sign in to SpendWise</h1>
+  <p class="muted">Pick up right where you left off with your finances.</p>
+  <form method="post" class="form-stack" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">
+      <label for="identity">{{ form.identity.label.text }}</label>
+      {{ form.identity(id="identity", autocomplete="username", placeholder="you@example.com or username", autofocus=true) }}
+      {% for error in form.identity.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="password">{{ form.password.label.text }}</label>
+      <div class="password-input-wrap">
+        {{ form.password(id="password", autocomplete="current-password", placeholder="Enter your password") }}
+        <button type="button" class="password-toggle" data-password-toggle aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <label class="check-row">{{ form.remember() }}<span>{{ form.remember.label.text }}</span></label>
+    <button class="button button-primary button-wide" type="submit">Sign in <span aria-hidden="true">→</span></button>
+  </form>
+  <p class="auth-switch">New to SpendWise? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+</section>
+{% endblock %}

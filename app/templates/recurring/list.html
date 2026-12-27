@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Recurring transactions{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Scheduled Cash Flow</p>
+    <h1>Recurring transactions</h1>
+    <p class="muted">Automate bills, rent, subscriptions, or salary with safe, duplicate-free processing.</p>
+  </div>
+  <div class="heading-actions">
+    <form method="post" action="{{ url_for('finance.recurring_process') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-soft" type="submit">⟳ Process due{% if due_count %} ({{ due_count }}){% endif %}</button>
+    </form>
+    <a class="button button-primary" href="{{ url_for('finance.recurring_new') }}">＋ New schedule</a>
+  </div>
+</header>
+
+<section class="range-toolbar" aria-label="Filter recurring schedules">
+  <div class="range-tabs">
+    {% for key, label in [('all', 'All'), ('active', 'Active'), ('paused', 'Paused')] %}
+    <a class="range-tab {% if selected_status == key %}selected{% endif %}" href="{{ url_for('finance.recurring', status=key) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <span class="field-hint">Today: {{ today|localized_date }} · Due entries are created only when you press Process due (or run the CLI command).</span>
+</section>
+
+{% if schedules %}
+<div class="goals-grid" style="margin-bottom:22px;">
+  {% for s in schedules %}
+  {% set gen_count = occurrence_counts.get(s.id, 0) %}
+  <article class="goal-card {% if s.status == 'active' %}goal-completed{% endif %}">
+    <div class="goal-card-head">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <span class="category-icon-small" style="--category-color: {{ s.category.color }}">{{ s.category.icon }}</span>
+        <div style="min-width:0;">
+          <h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.category.name }}</h3>
+          <span class="field-hint">{{ frequency_labels[s.frequency] }} · {{ s.currency_code }}</span>
+        </div>
+      </div>
+      {% if s.status == 'active' %}
+      <span class="pill pill-emerald">Active</span>
+      {% else %}
+      <span class="pill pill-amber">Paused</span>
+      {% endif %}
+    </div>
+
+    <div class="goal-amounts">
+      <strong class="amount-{{ s.type }}">{{ '+' if s.type == 'income' else '−' }}{{ s.amount_minor|money(s.currency_code) }}</strong>
+      <span class="pill pill-slate">{{ payment_labels[s.payment_method] }}</span>
+    </div>
+
+    {% if s.notes %}<p class="muted" style="font-size:12.5px;">{{ s.notes }}</p>{% endif %}
+
+    <div class="goal-meta">
+      <span>Next due: <strong>{% if s.status == 'paused' %}Paused{% elif s.next_run_date %}{{ s.next_run_date|localized_date }}{% else %}Completed{% endif %}</strong></span>
+      <span>{{ gen_count }} generated</span>
+    </div>
+    <div class="goal-meta">
+      <span>Starts {{ s.start_date|localized_date }}</span>
+      <span>{% if s.end_date %}Ends {{ s.end_date|localized_date }}{% else %}No end date{% endif %}</span>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;">
+      <a class="button button-quiet button-small" href="{{ url_for('finance.recurring_edit', schedule_id=s.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('finance.recurring_toggle', schedule_id=s.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-soft button-small" type="submit">{{ 'Pause' if s.status == 'active' else 'Resume' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('finance.recurring_delete', schedule_id=s.id) }}" data-confirm="Delete this recurring schedule? Any already-generated transactions will be kept.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="text-action danger-action" type="submit">Delete</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="surface empty-state" style="margin-bottom:22px;">
+  <span class="empty-mark">⟳</span>
+  <h2>No recurring schedules yet</h2>
+  <p>Add monthly rent, subscriptions, or a regular salary schedule. SpendWise will track due dates and avoid duplicates.</p>
+  <a class="button button-primary" href="{{ url_for('finance.recurring_new') }}">Create your first schedule</a>
+</section>
+{% endif %}
+
+{% if recent_occurrences %}
+<section class="surface" style="padding:22px;">
+  <header class="surface-heading">
+    <div><h2>Recently generated transactions</h2><p>History created from your recurring schedules.</p></div>
+  </header>
+  <div class="table-scroll">
+    <table class="transaction-table">
+      <thead>
+        <tr><th scope="col">Scheduled date</th><th scope="col">Schedule</th><th scope="col">Status</th><th scope="col" class="amount-column">Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for occ, sched, tx in recent_occurrences %}
+        <tr>
+          <td class="date-cell">{{ occ.scheduled_date|localized_date }}</td>
+          <td>
+            <span class="transaction-category">
+              <span class="category-icon-small" style="--category-color: {{ sched.category.color }}">{{ sched.category.icon }}</span>
+              <span>{{ sched.category.name }}{% if sched.notes %} · <small>{{ sched.notes }}</small>{% endif %}</span>
+            </span>
+          </td>
+          <td>{% if tx %}<a class="pill pill-emerald" href="{{ url_for('finance.transaction_edit', transaction_id=tx.id) }}">Recorded</a>{% else %}<span class="pill pill-slate">Deleted by user</span>{% endif %}</td>
+          <td class="amount-column amount-{{ sched.type }}">{{ '+' if sched.type == 'income' else '−' }}{{ sched.amount_minor|money(sched.currency_code) }} <small>{{ sched.currency_code }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

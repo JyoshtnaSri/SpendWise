@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Budgets{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Plan With Intention</p>
+    <h1>Budgets</h1>
+    <p class="muted">Set monthly overall and category limits — each currency is tracked independently.</p>
+  </div>
+  <form class="month-picker" method="get" aria-label="Budget month and currency">
+    <label for="budget-month">Month</label>
+    <input id="budget-month" type="month" name="month" value="{{ month_value }}">
+    <label for="budget-currency">Currency</label>
+    <select id="budget-currency" name="currency">
+      {% for code, label in currencies %}
+      <option value="{{ code }}" {% if code == currency_code %}selected{% endif %}>{{ code }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-small button-indigo" type="submit">View</button>
+  </form>
+</header>
+
+<div class="budget-page-grid">
+  <section class="surface budget-editor">
+    <header class="surface-heading">
+      <div><h2>Overall monthly limit</h2><p>{{ currency_code }} expense limit for {{ month.strftime('%B %Y') }}</p></div>
+      <span class="budget-editor-icon">◎</span>
+    </header>
+    <form method="post" action="{{ url_for('finance.budget_overall_save') }}" class="budget-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="month" value="{{ month_value }}">
+      <input type="hidden" name="currency_code" value="{{ currency_code }}">
+      <label for="overall-amount">Limit in {{ currency_code }}</label>
+      <div class="budget-amount-field">
+        <span>{{ currency.symbol }}</span>
+        <input id="overall-amount" name="amount" inputmode="decimal" value="{{ overall_amount_input }}" placeholder="{{ '0' if currency.minor_units == 0 else '0.' + ('0' * currency.minor_units) }}" required>
+      </div>
+      <span class="field-hint">{% if currency.minor_units == 0 %}Whole units only (no decimal places).{% else %}Up to {{ currency.minor_units }} decimal place{{ '' if currency.minor_units == 1 else 's' }}.{% endif %}</span>
+      <button type="submit" class="button button-primary">{{ 'Update limit' if overall else 'Set overall budget' }}</button>
+    </form>
+    {% if overall %}
+    {% set overall_pct = [100, (expenses_minor * 100 // overall.amount_minor) if overall.amount_minor else 0]|min %}
+    <div style="margin-top:16px;">
+      <div class="progress-track"><span class="{% if overall_pct >= 75 %}progress-warning{% endif %}" style="width: {{ overall_pct }}%"></span></div>
+    </div>
+    <div class="budget-current">
+      <div><span>Spent this month</span><strong>{{ expenses_minor|money(currency_code) }}</strong></div>
+      <div><span>Remaining</span><strong class="{% if overall.amount_minor - expenses_minor < 0 %}negative{% endif %}">{{ (overall.amount_minor - expenses_minor)|money(currency_code) }}</strong></div>
+      <form method="post" action="{{ url_for('finance.budget_overall_delete', budget_id=overall.id) }}" data-confirm="Remove the overall {{ currency_code }} budget for {{ month.strftime('%B %Y') }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="text-action danger-action" type="submit">Remove</button>
+      </form>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="surface budget-editor">
+    <header class="surface-heading">
+      <div><h2>Category limit</h2><p>Assign an expense category its own cap in {{ currency_code }}.</p></div>
+      <span class="budget-editor-icon category-budget-icon">▦</span>
+    </header>
+    <form method="post" action="{{ url_for('finance.budget_category_save') }}" class="budget-form">
+      {{ form.hidden_tag() }}
+      <input type="hidden" name="month" value="{{ month_value }}">
+      <input type="hidden" name="currency_code" value="{{ currency_code }}">
+      <div class="field">
+        <label for="category_id">Expense category</label>
+        {{ form.category_id(id="category_id") }}
+        {% for error in form.category_id.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="category-amount">Limit in {{ currency_code }}</label>
+        <div class="budget-amount-field">
+          <span>{{ currency.symbol }}</span>
+          <input id="category-amount" name="amount" inputmode="decimal" placeholder="{{ '0' if currency.minor_units == 0 else '0.' + ('0' * currency.minor_units) }}" required>
+        </div>
+      </div>
+      <button type="submit" class="button button-indigo">Save category limit</button>
+    </form>
+  </section>
+</div>
+
+<section class="surface budget-list-surface">
+  <header class="surface-heading">
+    <div><h2>Category budgets</h2><p>Actual {{ currency_code }} expenses recorded for {{ month.strftime('%B %Y') }}.</p></div>
+    <span class="chart-period-mark">{{ currency_code }}</span>
+  </header>
+  {% if category_budgets %}
+  <div class="budget-table">
+    {% for budget in category_budgets %}
+    <div class="budget-table-row">
+      <div class="budget-category-name">
+        <span class="category-icon-small" style="--category-color: {{ budget.color }}">{{ budget.icon }}</span>
+        <strong>{{ budget.category }}</strong>
+      </div>
+      <div class="budget-amounts">
+        <span><strong>{{ budget.spent_minor|money(currency_code) }}</strong> spent</span>
+        <span>of {{ budget.amount_minor|money(currency_code) }}</span>
+      </div>
+      <div>
+        <div class="progress-track"><span class="{% if budget.warning %}progress-warning{% endif %}" style="width: {{ budget.percent }}%; --category-color: {{ budget.color }}"></span></div>
+        {% if budget.warning %}<small class="budget-warning-label" style="display:block;margin-top:4px;">{{ budget.warning }}</small>{% endif %}
+      </div>
+      <strong class="budget-remaining {% if budget.remaining_minor < 0 %}negative{% endif %}">{{ budget.remaining_minor|money(currency_code) }} left</strong>
+      <form method="post" action="{{ url_for('finance.budget_category_delete', budget_id=budget.id) }}" data-confirm="Remove this {{ currency_code }} category budget?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="text-action danger-action" type="submit">Remove</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="budget-empty budget-empty-page">
+    <span class="budget-empty-mark">◎</span>
+    <div>
+      <strong>No {{ currency_code }} category budgets for {{ month.strftime('%B') }}</strong>
+      <p>Use the form above to set a limit. Budgets in other currencies stay completely separate.</p>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

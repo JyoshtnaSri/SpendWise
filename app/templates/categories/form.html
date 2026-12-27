@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Categories</p>
+    <h1>{{ heading }}</h1>
+    <p class="muted">Pick an expressive icon and colour — charts and transaction rows update automatically.</p>
+  </div>
+  <a class="text-action" href="{{ url_for('finance.categories', archived=1 if category and category.is_archived else 0) }}">← Back to categories</a>
+</header>
+
+{% set palette = ['#10B981', '#0D9488', '#0EA5E9', '#3B82F6', '#6366F1', '#8B5CF6', '#EC4899', '#F43F5E', '#F97316', '#EAB308', '#84CC16', '#64748B'] %}
+<section class="form-panel narrow-panel">
+  <form method="post" class="form-stack" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="picker-preview">
+      <span class="picker-preview-icon" data-picker-preview-icon style="color:{{ form.color.data or '#6366F1' }};background:{{ form.color.data or '#6366F1' }}28">{{ form.icon.data or '📦' }}</span>
+      <div class="picker-preview-text">
+        <strong data-picker-preview-name>{{ form.name.data or 'Category preview' }}</strong>
+        <span>{{ (category.type if category else form.type.data or 'expense')|title }} category</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="name">{{ form.name.label.text }}</label>
+      {{ form.name(id="name", autofocus=true, placeholder="e.g. Campus Dining, Textbooks, Freelance") }}
+      {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    {% if category %}
+    <div class="field">
+      <span class="field-label">Type</span>
+      <div class="readonly-value">{{ category.type|title }}</div>
+      {{ form.type(type="hidden", value=category.type) }}
+    </div>
+    {% else %}
+    <div class="field">
+      <label for="type">{{ form.type.label.text }}</label>
+      {{ form.type(id="type") }}
+      {% for error in form.type.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="icon">{{ form.icon.label.text }}</label>
+      <div class="icon-grid" role="group" aria-label="Quick icon selection">
+        {% for value, label in form.icon.choices %}
+        <button type="button" class="icon-choice {% if form.icon.data == value %}selected{% endif %}" data-icon-choice="{{ value }}" title="{{ label }}">{{ value }}</button>
+        {% endfor %}
+      </div>
+      {{ form.icon(id="icon", class="visually-hidden") }}
+      {% for error in form.icon.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="color">{{ form.color.label.text }}</label>
+      <div class="swatch-row" role="group" aria-label="Preset colours">
+        {% for swatch in palette %}
+        <button type="button" class="swatch-button {% if (form.color.data or '')|lower == swatch|lower %}selected{% endif %}" data-swatch-color="{{ swatch }}" style="background:{{ swatch }}" aria-label="Colour {{ swatch }}" title="{{ swatch }}"></button>
+        {% endfor %}
+      </div>
+      <div class="color-picker-row">
+        {{ form.color(id="color", type="color", class="color-picker") }}
+        <span class="field-hint">Pick a preset swatch or choose any custom hex colour.</span>
+      </div>
+      {% for error in form.color.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" href="{{ url_for('finance.categories', archived=1 if category and category.is_archived else 0) }}">Cancel</a>
+      <button class="button button-primary" type="submit">{{ form.submit.label.text }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

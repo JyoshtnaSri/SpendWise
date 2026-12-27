@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Savings goals{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Build Momentum</p>
+    <h1>Savings goals</h1>
+    <p class="muted">Track dedicated targets and contributions in each goal’s original currency.</p>
+  </div>
+  <a class="button button-primary" href="{{ url_for('finance.goal_new') }}">＋ New goal</a>
+</header>
+
+<section class="range-toolbar" aria-label="Filter savings goals">
+  <div class="range-tabs">
+    {% for key, label in [('all', 'All goals'), ('active', 'Active'), ('completed', 'Completed')] %}
+    <a class="range-tab {% if selected_status == key %}selected{% endif %}" href="{{ url_for('finance.goals', status=key, currency=selected_currency) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <form class="currency-switcher" method="get" action="{{ url_for('finance.goals') }}">
+    <input type="hidden" name="status" value="{{ selected_status }}">
+    <label class="visually-hidden" for="goals-currency">Filter by currency</label>
+    <select id="goals-currency" name="currency" onchange="this.form.submit()">
+      <option value="ALL" {% if selected_currency == 'ALL' %}selected{% endif %}>All currencies</option>
+      {% for code, label in currencies %}
+      <option value="{{ code }}" {% if code == selected_currency %}selected{% endif %}>{{ code }}{% if code in active_currencies %} ★{% endif %}</option>
+      {% endfor %}
+    </select>
+  </form>
+</section>
+
+{% if totals_by_currency %}
+<div class="goals-totals-strip">
+  {% for code, bucket in totals_by_currency.items() %}
+  <article class="surface summary-card summary-net" style="padding:16px;">
+    <div class="summary-label" style="margin-bottom:8px;"><span>Total saved · {{ code }}</span></div>
+    <strong>{{ bucket.saved|money(code) }}</strong>
+    <span class="summary-foot">of {{ bucket.target|money(code) }} target ({{ bucket.count }} goal{{ '' if bucket.count == 1 else 's' }})</span>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if goal_cards %}
+<div class="goals-grid">
+  {% for item in goal_cards %}
+  {% set g = item.goal %}
+  <article class="goal-card {% if g.status == 'completed' %}goal-completed{% endif %}">
+    <div class="goal-card-head">
+      <div>
+        <h3>{{ g.name }}</h3>
+        <span class="field-hint">{{ g.currency_code }}</span>
+      </div>
+      {% if g.status == 'completed' %}
+      <span class="pill pill-emerald">✓ Completed</span>
+      {% else %}
+      <span class="pill pill-indigo">Active</span>
+      {% endif %}
+    </div>
+
+    <div class="goal-amounts">
+      <strong>{{ item.saved_minor|money(g.currency_code) }}</strong>
+      <span>of {{ g.target_minor|money(g.currency_code) }}</span>
+    </div>
+
+    <div>
+      <div class="progress-track">
+        <span class="{% if item.is_reached %}progress-complete{% else %}progress-indigo{% endif %}" style="width: {{ item.percent }}%"></span>
+      </div>
+      <div class="goal-meta" style="margin-top:8px;">
+        <span><strong>{{ item.percent }}%</strong> saved</span>
+        {% if item.is_reached %}
+        <span style="color:var(--sw-emerald);font-weight:700;">Goal reached!</span>
+        {% else %}
+        <span>{{ item.remaining_minor|money(g.currency_code) }} left</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="goal-meta">
+      <span>{{ item.contribution_count }} contribution{{ '' if item.contribution_count == 1 else 's' }}</span>
+      <span>{% if g.target_date %}Due {{ g.target_date|localized_date }}{% else %}No target date{% endif %}</span>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:auto;">
+      <a class="button button-soft button-small" style="flex:1;" href="{{ url_for('finance.goal_detail', goal_id=g.id) }}">Open &amp; add funds</a>
+      <a class="button button-quiet button-small" href="{{ url_for('finance.goal_edit', goal_id=g.id) }}">Edit</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="surface empty-state">
+  <span class="empty-mark">🎯</span>
+  <h2>No savings goals yet</h2>
+  <p>Set a target for an emergency fund, new laptop, tuition, or travel — SpendWise tracks every contribution separately by currency.</p>
+  <a class="button button-primary" href="{{ url_for('finance.goal_new') }}">Create your first goal</a>
+</section>
+{% endif %}
+{% endblock %}

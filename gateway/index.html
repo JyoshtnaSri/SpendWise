@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070d18">
+  <title>SpendWise — Waking Your Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./config.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-emerald" aria-hidden="true"></div>
+  <div class="ambient ambient-indigo" aria-hidden="true"></div>
+  <div class="grid-veil" aria-hidden="true"></div>
+
+  <main class="stage" data-gateway-stage>
+    <header class="topbar">
+      <img class="wordmark" src="./assets/spendwise-logo-dark.svg" alt="SpendWise" width="168" height="40">
+      <span class="status-pill" data-status-pill>
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span data-status-pill-text>Starting up</span>
+      </span>
+    </header>
+
+    <section class="hero">
+      <div class="copy-col">
+        <div class="brand-emblem" aria-hidden="true">
+          <div class="emblem-ring ring-outer"></div>
+          <div class="emblem-ring ring-inner"></div>
+          <svg class="emblem-mark" viewBox="0 0 64 64" fill="none">
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="#0F172A" stroke="rgba(148,163,184,0.22)" stroke-width="1.5"/>
+            <g class="emblem-quads">
+              <path d="M15 32C15 22.611 22.611 15 32 15V25.5C28.41 25.5 25.5 28.41 25.5 32H15Z" fill="#10B981"/>
+              <path d="M32 15C41.389 15 49 22.611 49 32H38.5C38.5 28.41 35.59 25.5 32 25.5V15Z" fill="#6366F1"/>
+              <path d="M49 32C49 41.389 41.389 49 32 49V38.5C35.59 38.5 38.5 35.59 38.5 32H49Z" fill="#10B981"/>
+              <path d="M32 49C22.611 49 15 41.389 15 32H25.5C25.5 35.59 28.41 38.5 32 38.5V49Z" fill="#F1F5F9"/>
+            </g>
+            <rect x="27.8" y="27.8" width="8.4" height="8.4" rx="2" transform="rotate(45 32 32)" fill="#0F172A"/>
+            <circle cx="32" cy="32" r="2.2" fill="#34D399"/>
+          </svg>
+        </div>
+
+        <p class="eyebrow">Personal Finance Workspace</p>
+        <h1 class="headline" data-headline>Preparing your financial workspace</h1>
+        <p class="subcopy" data-stage-message aria-live="polite">
+          Your private SpendWise server sleeps when idle to stay free. It is waking up now — usually about a minute.
+        </p>
+
+        <div class="progress-shell" aria-hidden="true">
+          <div class="progress-bar" data-progress-bar></div>
+        </div>
+
+        <p class="hint-line" data-attempt-note>Checking backend availability…</p>
+
+        <div class="tile-reveal" data-tile-reveal hidden aria-live="polite">
+          <strong data-tile-reveal-title></strong>
+          <p data-tile-reveal-copy></p>
+        </div>
+
+        <div class="error-actions" data-error-actions hidden>
+          <button class="btn btn-primary" type="button" data-retry-btn>Try again</button>
+          <a class="btn btn-ghost" data-open-direct href="#" rel="noopener">Open app directly →</a>
+        </div>
+      </div>
+
+      <div class="visual-col" aria-label="Interactive SpendWise preview">
+        <div class="tile-grid">
+          <button type="button" class="cat-tile tile-income" data-tile="income">
+            <span class="cat-tile-icon" aria-hidden="true">↙</span>
+            <strong>Income</strong>
+            <span>Salary, gifts &amp; scholarships</span>
+          </button>
+          <button type="button" class="cat-tile tile-expenses" data-tile="expenses">
+            <span class="cat-tile-icon" aria-hidden="true">↗</span>
+            <strong>Expenses</strong>
+            <span>Categorized everyday spend</span>
+          </button>
+          <button type="button" class="cat-tile tile-savings" data-tile="savings">
+            <span class="cat-tile-icon" aria-hidden="true">◎</span>
+            <strong>Savings</strong>
+            <span>Goals with real contributions</span>
+          </button>
+          <button type="button" class="cat-tile tile-budgets" data-tile="budgets">
+            <span class="cat-tile-icon" aria-hidden="true">▦</span>
+            <strong>Budgets</strong>
+            <span>Limits per currency &amp; month</span>
+          </button>
+        </div>
+
+        <div class="ledger-assembly" aria-hidden="true">
+          <div class="ledger-card ledger-1">
+            <span class="ledger-dot emerald"></span>
+            <span class="ledger-lines"><i></i><b></b></span>
+            <span class="ledger-bar short"></span>
+          </div>
+          <div class="ledger-card ledger-2">
+            <span class="ledger-dot indigo"></span>
+            <span class="ledger-lines"><i></i><b></b></span>
+            <span class="ledger-bar mid"></span>
+          </div>
+          <div class="ledger-card ledger-3">
+            <span class="ledger-dot rose"></span>
+            <span class="ledger-lines"><i></i><b></b></span>
+            <span class="ledger-bar wide"></span>
+          </div>
+        </div>
+        <p class="visual-caption">Tap any tile to explore what awaits inside SpendWise.</p>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>Local-first accuracy · 26+ global currencies · Offline deterministic Companion</span>
+      <span class="foot-note" data-elapsed-note>Waiting for ready signal</span>
+    </footer>
+  </main>
+</body>
+</html>

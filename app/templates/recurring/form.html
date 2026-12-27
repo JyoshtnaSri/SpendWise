@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Recurring Transactions</p>
+    <h1>{{ heading }}</h1>
+    <p class="muted">Schedules keep their own currency independently of Settings changes.</p>
+  </div>
+  <a class="text-action" href="{{ url_for('finance.recurring') }}">← Back to schedules</a>
+</header>
+
+<section class="form-panel transaction-panel">
+  <form method="post" class="form-stack" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="form-grid">
+      <div class="field">
+        <label for="type">{{ form.type.label.text }}</label>
+        {% if has_occurrences %}
+        <div class="readonly-value">{{ schedule.type|title }}</div>
+        <input type="hidden" name="type" value="{{ schedule.type }}">
+        {% else %}
+        {{ form.type(id="type", data_transaction_type="true") }}
+        {% endif %}
+        {% for error in form.type.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="frequency">{{ form.frequency.label.text }}</label>
+        {{ form.frequency(id="frequency") }}
+        {% for error in form.frequency.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="currency_code">{{ form.currency_code.label.text }}</label>
+      {% if has_occurrences %}
+      <div class="readonly-value">{{ currency.name }} ({{ currency.code }}) {{ currency.symbol }}</div>
+      <input type="hidden" name="currency_code" value="{{ currency.code }}">
+      <span class="field-hint">Currency is locked because transactions have already been generated from this schedule.</span>
+      {% else %}
+      {{ form.currency_code(id="currency_code", data_currency_live="true") }}
+      {% endif %}
+      {% for error in form.currency_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="field amount-field">
+      <label for="amount">{{ form.amount.label.text }} · <span data-currency-code-label>{{ currency.code }}</span></label>
+      <div class="amount-input-wrap">
+        <span data-currency-symbol>{{ currency.symbol }}</span>
+        {{ form.amount(id="amount", inputmode="decimal", placeholder=("0" if currency.minor_units == 0 else "0." + ("0" * currency.minor_units)), autocomplete="off", data_currency_amount_input="true") }}
+      </div>
+      <span class="field-hint" data-currency-decimals-hint>Enter an amount using up to {{ currency.minor_units }} decimal place{{ '' if currency.minor_units == 1 else 's' }}.</span>
+      {% for error in form.amount.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="category_id">{{ form.category_id.label.text }}</label>
+        {{ form.category_id(id="category_id", data_category_options=all_category_options|tojson) }}
+        {% for error in form.category_id.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="payment_method">{{ form.payment_method.label.text }}</label>
+        {{ form.payment_method(id="payment_method") }}
+        {% for error in form.payment_method.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="start_date">{{ form.start_date.label.text }}</label>
+        {{ form.start_date(id="start_date") }}
+        {% for error in form.start_date.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="end_date">{{ form.end_date.label.text }}</label>
+        {{ form.end_date(id="end_date") }}
+        {% for error in form.end_date.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="notes">{{ form.notes.label.text }}</label>
+      {{ form.notes(id="notes", rows="2", placeholder="e.g. Monthly hostel rent, Spotify, Stipend") }}
+      {% for error in form.notes.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" href="{{ url_for('finance.recurring') }}">Cancel</a>
+      <button class="button button-primary" type="submit">{{ form.submit.label.text }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

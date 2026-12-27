@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ goal.name }}{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Savings Goal · {{ goal.currency_code }}</p>
+    <h1>{{ goal.name }}</h1>
+    <p class="muted">Started {{ goal.start_date|localized_date }}{% if goal.target_date %} · Target {{ goal.target_date|localized_date }}{% endif %}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-quiet button-small" href="{{ url_for('finance.goal_edit', goal_id=goal.id) }}">Edit goal</a>
+    <form method="post" action="{{ url_for('finance.goal_toggle_status', goal_id=goal.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-soft button-small" type="submit">{{ 'Reopen goal' if goal.status == 'completed' else 'Mark completed' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('finance.goal_delete', goal_id=goal.id) }}" data-confirm="Delete this savings goal and all its contributions?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-danger button-small" type="submit">Delete</button>
+    </form>
+  </div>
+</header>
+
+<section class="surface goal-progress-hero">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+    <h2>Progress</h2>
+    {% if goal.status == 'completed' %}
+    <span class="pill pill-emerald">✓ Completed</span>
+    {% else %}
+    <span class="pill pill-indigo">{{ percent }}% complete</span>
+    {% endif %}
+  </div>
+  <div class="goal-hero-numbers">
+    <div class="goal-hero-stat"><span>Saved so far</span><strong style="color:var(--sw-emerald);">{{ saved_minor|money(goal.currency_code) }}</strong></div>
+    <div class="goal-hero-stat"><span>Target</span><strong>{{ goal.target_minor|money(goal.currency_code) }}</strong></div>
+    <div class="goal-hero-stat">
+      <span>{% if over_minor > 0 %}Above target{% else %}Remaining{% endif %}</span>
+      <strong style="color:{% if is_reached %}var(--sw-emerald){% else %}var(--sw-indigo){% endif %};">
+        {{ (over_minor if over_minor > 0 else remaining_minor)|money(goal.currency_code) }}
+      </strong>
+    </div>
+  </div>
+  <div class="progress-track" style="height:12px;">
+    <span class="{% if is_reached %}progress-complete{% else %}progress-indigo{% endif %}" style="width: {{ percent }}%"></span>
+  </div>
+  {% if is_reached %}
+  <p style="margin:12px 0 0;color:var(--sw-emerald);font-weight:700;font-size:13.5px;">🎉 Congratulations — you reached your {{ goal.name }} target!</p>
+  {% endif %}
+</section>
+
+<div class="goal-detail-grid">
+  <section class="surface" style="padding:22px;">
+    <header class="surface-heading">
+      <div><h2>Contribution history</h2><p>{{ contributions|length }} recorded deposit{{ '' if contributions|length == 1 else 's' }} in {{ goal.currency_code }}</p></div>
+    </header>
+    {% if contributions %}
+    <div class="table-scroll">
+      <table class="transaction-table">
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Note</th><th scope="col" class="amount-column">Amount</th><th scope="col"></th></tr>
+        </thead>
+        <tbody>
+          {% for c in contributions %}
+          <tr>
+            <td class="date-cell">{{ c.contribution_date|localized_date }}</td>
+            <td>{{ c.note or 'Contribution' }}</td>
+            <td class="amount-column amount-income">+{{ c.amount_minor|money(c.currency_code) }}</td>
+            <td class="row-actions">
+              <form method="post" action="{{ url_for('finance.goal_contribution_delete', goal_id=goal.id, contribution_id=c.id) }}" data-confirm="Remove this contribution?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="text-action danger-action" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-inline">No contributions yet. Use the form to record your first deposit toward this goal.</div>
+    {% endif %}
+  </section>
+
+  <section class="surface" style="padding:22px;">
+    <header class="surface-heading">
+      <div><h2>Add contribution</h2><p>Recorded in {{ goal.currency_code }}.</p></div>
+    </header>
+    <form method="post" action="{{ url_for('finance.goal_contribute', goal_id=goal.id) }}" class="form-stack">
+      {{ form.hidden_tag() }}
+      <div class="field">
+        <label for="contrib-amount">{{ form.amount.label.text }}</label>
+        <div class="budget-amount-field">
+          <span>{{ currency.symbol }}</span>
+          <input id="contrib-amount" name="amount" inputmode="decimal" placeholder="{{ '0' if currency.minor_units == 0 else '0.' + ('0' * currency.minor_units) }}" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="contrib-date">{{ form.contribution_date.label.text }}</label>
+        {{ form.contribution_date(id="contrib-date") }}
+      </div>
+      <div class="field">
+        <label for="contrib-note">{{ form.note.label.text }}</label>
+        {{ form.note(id="contrib-note", placeholder="e.g. Monthly savings transfer") }}
+      </div>
+      <button type="submit" class="button button-primary button-wide">+ Record contribution</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

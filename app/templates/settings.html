@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Preferences</p>
+    <h1>Settings</h1>
+    <p class="muted">Manage your profile, country &amp; currency defaults, appearance, security, and local data.</p>
+  </div>
+</header>
+
+<section class="surface regional-settings">
+  <header class="surface-heading">
+    <div>
+      <h2>Country &amp; currency preferences</h2>
+      <p>Changes apply to new entries and display formatting only. Saved transactions, budgets, and goals keep their original currency.</p>
+    </div>
+    <span class="settings-icon icon-emerald">🌍</span>
+  </header>
+  <form method="post" action="{{ url_for('finance.regional_preferences_save') }}" class="regional-preferences">
+    {{ form.hidden_tag() }}
+    <div class="field">
+      <label for="settings-country-search">{{ form.country_code.label.text }}</label>
+      <input id="settings-country-search" type="search" class="choice-search" data-filter-select="settings-country" placeholder="Search countries…" autocomplete="off">
+      <select id="settings-country" name="country_code" data-country-currency="{{ country_currencies|tojson|forceescape }}">
+        {% for value, label in form.country_code.choices %}
+        <option value="{{ value }}" {% if form.country_code.data == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% for error in form.country_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="settings-currency-search">{{ form.currency_code.label.text }}</label>
+      <input id="settings-currency-search" type="search" class="choice-search" data-filter-select="currency_code" placeholder="Search currency, code, or symbol…" autocomplete="off">
+      {{ form.currency_code(id="currency_code") }}
+      <span class="field-hint" data-currency-preview></span>
+      {% for error in form.currency_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="date_format">{{ form.date_format.label.text }}</label>
+      {{ form.date_format(id="date_format") }}
+      {% for error in form.date_format.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="timezone_name">{{ form.timezone_name.label.text }}</label>
+      {{ form.timezone_name(id="timezone_name") }}
+      {% for error in form.timezone_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="regional-actions">
+      <button class="button button-primary" type="submit">{{ form.submit.label.text }}</button>
+    </div>
+  </form>
+</section>
+
+<div class="settings-grid">
+  <section class="surface settings-card">
+    <div class="settings-card-top">
+      <span class="settings-icon">👤</span>
+      <div>
+        <h2>Profile</h2>
+        <p><strong>{{ current_user.full_name or current_user.username }}</strong><br>@{{ current_user.username }} · {{ current_user.email }}</p>
+      </div>
+    </div>
+    <span class="pill pill-indigo">Member since {{ current_user.created_at.strftime('%b %Y') }}</span>
+  </section>
+
+  <section class="surface settings-card">
+    <div class="settings-card-top">
+      <span class="settings-icon icon-amber">◐</span>
+      <div>
+        <h2>Appearance</h2>
+        <p>Switch between light and dark themes. Saved in this browser only.</p>
+      </div>
+    </div>
+    <button class="button button-soft" type="button" data-theme-toggle>Toggle theme</button>
+  </section>
+
+  <section class="surface settings-card">
+    <div class="settings-card-top">
+      <span class="settings-icon icon-rose">🔒</span>
+      <div>
+        <h2>Account security</h2>
+        <p>Update your password anytime. Passwords are stored strictly as secure hashes.</p>
+      </div>
+    </div>
+    <a class="button button-quiet" href="{{ url_for('auth.change_password') }}">Change password</a>
+  </section>
+
+  <section class="surface settings-card">
+    <div class="settings-card-top">
+      <span class="settings-icon">✦</span>
+      <div>
+        <h2>Guided tour</h2>
+        <p>Replay the step-by-step walkthrough of your dashboard and tools.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('finance.restart_tour') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-quiet" type="submit">Restart tour</button>
+    </form>
+  </section>
+
+  <section class="surface settings-card" style="grid-column: 1 / -1;">
+    <div class="settings-card-top">
+      <span class="settings-icon icon-emerald">💾</span>
+      <div>
+        <h2>Your local data &amp; backups</h2>
+        <p>All records stay in a private SQLite database on this device outside the project repository. Active currencies: <strong>{{ active_currencies|join(', ') }}</strong>.</p>
+      </div>
+    </div>
+    <div class="settings-stats">
+      <div class="settings-stat"><strong>{{ counts.transactions }}</strong><span>Transactions</span></div>
+      <div class="settings-stat"><strong>{{ counts.categories }}</strong><span>Categories</span></div>
+      <div class="settings-stat"><strong>{{ counts.budgets }}</strong><span>Budgets</span></div>
+      <div class="settings-stat"><strong>{{ counts.goals }}</strong><span>Savings goals</span></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+      <a class="button button-outline" href="{{ url_for('finance.transactions_export', period='all', currency='ALL') }}">↓ Export all transactions (CSV)</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Companion{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">Offline Rule-Based Helper</p>
+    <h1>SpendWise Companion</h1>
+    <p class="muted">Deterministic insights powered strictly by your saved {{ currency_code }} records — no AI or external APIs.</p>
+  </div>
+  <form class="currency-switcher" method="get" action="{{ url_for('finance.companion') }}">
+    <label class="visually-hidden" for="companion-currency">Analysis currency</label>
+    <select id="companion-currency" name="currency" data-companion-currency onchange="this.form.submit()">
+      {% for code, label in currencies %}
+      <option value="{{ code }}" {% if code == currency_code %}selected{% endif %}>{{ code }}{% if code in active_currencies %} ★{% endif %}</option>
+      {% endfor %}
+    </select>
+  </form>
+</header>
+
+<div class="companion-page-grid">
+  <section class="surface companion-card companion-hero-card">
+    <div class="companion-meta-bar" style="margin-top:0;">
+      <div class="companion-offline"><span></span> 100% On-device · zero external calls</div>
+      <span class="pill pill-indigo">Analyzing {{ currency_code }}</span>
+    </div>
+
+    <div class="companion-conversation companion-page-thread" data-companion-output data-companion-mode="thread" aria-live="polite">
+      <p class="companion-intro">Ask anything about your {{ currency_code }} spending, budgets, trends, or savings. Every response lists the exact data and deterministic rule used — and clearly notes if other currencies are excluded.</p>
+    </div>
+
+    <div class="companion-suggestions" aria-label="Suggested questions">
+      <button type="button" data-companion-question="Where is my money going?">Where is my money going?</button>
+      <button type="button" data-companion-question="Which category do I spend the most on?">Top spending category</button>
+      <button type="button" data-companion-question="Am I overspending this month?">Am I overspending?</button>
+      <button type="button" data-companion-question="Can I afford to go out?">Can I afford an outing?</button>
+      <button type="button" data-companion-question="How much can I save this month?">How much can I save?</button>
+      <button type="button" data-companion-question="Compare this month with last month.">Compare two months</button>
+      <button type="button" data-companion-question="Show my spending trend.">7-day trend</button>
+    </div>
+
+    <form class="companion-form" data-companion-form data-default-currency="{{ currency_code }}">
+      <label class="visually-hidden" for="companion-question-full">Ask SpendWise Companion</label>
+      <textarea id="companion-question-full" name="question" rows="3" maxlength="500" placeholder="e.g. How much did I spend on Food this month?" required></textarea>
+      <button type="submit" class="companion-send" aria-label="Send question" title="Send question">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h14"/></svg>
+      </button>
+    </form>
+    <p class="companion-disclaimer">Conversations are ephemeral and not stored. Suggestions are deterministic rules, not financial advice.</p>
+  </section>
+
+  <div class="companion-side-cards">
+    <section class="surface companion-helper-card">
+      <h2>Month-to-date snapshot</h2>
+      <p>Live {{ currency_code }} totals used by Companion rules.</p>
+      <div class="companion-snapshot">
+        <div class="companion-snapshot-row"><span>Income</span><strong style="color:var(--sw-emerald);">{{ quick_data.income_minor|money(currency_code) }}</strong></div>
+        <div class="companion-snapshot-row"><span>Expenses</span><strong style="color:var(--sw-rose);">{{ quick_data.expense_minor|money(currency_code) }}</strong></div>
+        <div class="companion-snapshot-row"><span>Net flow</span><strong>{{ quick_data.net_minor|money(currency_code) }}</strong></div>
+        <div class="companion-snapshot-row"><span>Top category</span><strong>{{ quick_data.highest_category or 'None yet' }}</strong></div>
+      </div>
+    </section>
+
+    <section class="surface companion-helper-card">
+      <h2>Meal price checker</h2>
+      <p>Enter menu prices you see in {{ currency_code }} (comma-separated). Companion compares them only against your saved food/overall budget — it never invents live menus.</p>
+      <form class="form-stack" data-meal-helper-form>
+        <div class="field">
+          <label for="meal-prices-input">Prices in {{ currency_code }}</label>
+          <input id="meal-prices-input" name="meal_prices" type="text" placeholder="e.g. {{ '500, 1200, 2500' if currency.minor_units == 0 else '150, 320, 680' }}" required>
+        </div>
+        <button type="submit" class="button button-indigo button-small">Compare with my budget</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

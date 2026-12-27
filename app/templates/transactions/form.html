@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ 'Quick Entry' if quick else 'Transactions' }}</p>
+    <h1>{{ heading }}</h1>
+    <p class="muted">Each transaction retains the exact currency you select when it is recorded.</p>
+  </div>
+  <a class="text-action" href="{{ url_for('finance.transactions') }}">← Transaction history</a>
+</header>
+
+<section class="form-panel transaction-panel {% if quick %}quick-panel{% endif %}">
+  {% if duplicate_count %}
+  <div class="duplicate-warning" role="alert">
+    <strong>Possible duplicate</strong>
+    <span>{{ duplicate_count }} transaction{{ '' if duplicate_count == 1 else 's' }} match this date, amount, category, and payment method. Review the details, then choose whether to save anyway.</span>
+  </div>
+  {% endif %}
+
+  <form method="post" class="form-stack" novalidate>
+    {{ form.hidden_tag() }}
+    {% if quick %}
+    <input type="hidden" name="type" value="expense">
+    <input type="hidden" name="transaction_date" value="{{ form.transaction_date.data.isoformat() if form.transaction_date.data else '' }}">
+    <p class="quick-date">⚡ Expense · {{ form.transaction_date.data|localized_date if form.transaction_date.data else '' }}</p>
+    {% else %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="type">{{ form.type.label.text }}</label>
+        {{ form.type(id="type", data_transaction_type="true") }}
+        {% for error in form.type.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="transaction_date">{{ form.transaction_date.label.text }}</label>
+        {{ form.transaction_date(id="transaction_date") }}
+        {% for error in form.transaction_date.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="currency_code">{{ form.currency_code.label.text }}</label>
+      {{ form.currency_code(id="currency_code", data_currency_live="true") }}
+      <span class="field-hint">Saved permanently on this transaction — changing your Settings currency later will not alter this entry.</span>
+      {% for error in form.currency_code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="field amount-field">
+      <label for="amount">{{ form.amount.label.text }} · <span data-currency-code-label>{{ currency.code }}</span></label>
+      <div class="amount-input-wrap">
+        <span data-currency-symbol>{{ currency.symbol }}</span>
+        {{ form.amount(id="amount", inputmode="decimal", placeholder=("0" if currency.minor_units == 0 else "0." + ("0" * currency.minor_units)), autocomplete="off", autofocus=true, data_currency_amount_input="true") }}
+      </div>
+      <span class="field-hint" data-currency-decimals-hint>Enter an amount using up to {{ currency.minor_units }} decimal place{{ '' if currency.minor_units == 1 else 's' }}.</span>
+      {% for error in form.amount.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="category_id">{{ form.category_id.label.text }}</label>
+        {{ form.category_id(id="category_id", data_category_options=all_category_options|tojson) }}
+        {% for error in form.category_id.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="payment_method">{{ form.payment_method.label.text }}</label>
+        {{ form.payment_method(id="payment_method") }}
+        {% for error in form.payment_method.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="notes">{{ form.notes.label.text }}</label>
+      {{ form.notes(id="notes", rows="3", placeholder="Add a note if it helps you remember") }}
+      {% for error in form.notes.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" href="{{ url_for('finance.transactions') }}">Cancel</a>
+      {% if duplicate_count %}
+      <button class="button button-warning" type="submit" name="confirm_duplicate" value="yes">Save anyway</button>
+      {% else %}
+      <button class="button button-primary" type="submit">{{ 'Add expense' if quick else form.submit.label.text }}</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+{% endblock %}
