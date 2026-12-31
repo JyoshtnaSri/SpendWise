@@ -70,7 +70,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     csrf.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message_category = "warning"
-    login_manager.session_protection = "strong"
+    login_manager.session_protection = "basic"
 
     @app.context_processor
     def inject_locale():
